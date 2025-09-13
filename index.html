@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4CAF50">
+    <title>Snake Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a2a6c, #2a4d69);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            max-width: 500px;
+            width: 100%;
+            padding: 20px;
+        }
+
+        #gameCanvas {
+            background: #1e3c72;
+            border: 3px solid #4CAF50;
+            border-radius: 10px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.3);
+            display: block;
+            margin: 0 auto;
+        }
+
+        .ui-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.85);
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            z-index: 10;
+            width: 80%;
+            max-width: 350px;
+            backdrop-filter: blur(10px);
+        }
+
+        .score-display {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 25px;
+            font-weight: bold;
+            z-index: 5;
+        }
+
+        h1 {
+            color: #4CAF50;
+            margin-bottom: 20px;
+            font-size: 2em;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        button {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            margin: 10px 0;
+            border-radius: 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            max-width: 250px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(45deg, #45a049, #4CAF50);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .instructions {
+            margin: 20px 0;
+            color: #ccc;
+            line-height: 1.6;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        .mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(2, 1fr);
+            gap: 10px;
+            width: 200px;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(76, 175, 80, 0.7);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5em;
+            font-weight: bold;
+            user-select: none;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .up { grid-area: 1 / 2 / 2 / 3; }
+        .left { grid-area: 2 / 1 / 3 / 2; }
+        .right { grid-area: 2 / 3 / 3 / 4; }
+        .down { grid-area: 3 / 2 / 4 / 3; }
+
+        @media (max-width: 768px) {
+            .game-container {
+                padding: 10px;
+            }
+            
+            #gameCanvas {
+                max-width: 100%;
+                height: auto;
+            }
+            
+            .mobile-controls {
+                display: grid;
+            }
+            
+            button {
+                padding: 12px 25px;
+                font-size: 1.1em;
+            }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="score-display">
+            Score: <span id="score">0</span> | 
+            High Score: <span id="highScore">0</span>
+        </div>
+        
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+        
+        <div id="menuScreen" class="ui-overlay">
+            <h1>🐍 Snake Game</h1>
+            <div class="instructions">
+                Use arrow keys to move the snake.<br>
+                Eat food to grow longer.<br>
+                Don't hit the walls or yourself!
+            </div>
+            <button id="startButton">Start Game</button>
+            <div class="stats">
+                <span>High Score: <span id="menuHighScore">0</span></span>
+                <span>Level: <span id="currentLevel">1</span></span>
+            </div>
+        </div>
+        
+        <div id="gameOverScreen" class="ui-overlay hidden">
+            <h1>Game Over!</h1>
+            <div class="instructions">
+                Your Score: <span id="finalScore">0</span><br>
+                High Score: <span id="finalHighScore">0</span>
+            </div>
+            <button id="restartButton">Play Again</button>
+            <button id="menuButton">Main Menu</button>
+        </div>
+        
+        <div class="mobile-controls">
+            <div class="control-btn up">⬆️</div>
+            <div class="control-btn left">⬅️</div>
+            <div class="control-btn right">➡️</div>
+            <div class="control-btn down">⬇️</div>
+        </div>
+    </div>
+
+    <script>
+        class SnakeGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.gameState = 'menu';
+                this.score = 0;
+                this.highScore = parseInt(localStorage.getItem('snakeHighScore') || '0');
+                this.level = 1;
+                this.gameSpeed = 10;
+                
+                this.gridSize = 20;
+                this.snake = [];
+                this.food = { x: 0, y: 0 };
+                this.direction = 'right';
+                this.nextDirection = 'right';
+                
+                this.keys = {};
+                this.lastUpdateTime = 0;
+                this.updateInterval = 1000 / this.gameSpeed;
+                
+                this.setupCanvas();
+                this.setupInput();
+                this.initializeAudio();
+                this.updateUI();
+                this.gameLoop();
+                
+                // Touch handling
+                this.setupTouchControls();
+            }
+            
+            setupCanvas() {
+                // Make canvas responsive
+                const updateCanvasSize = () => {
+                    const maxSize = Math.min(window.innerWidth - 40, 500);
+                    this.canvas.width = Math.floor(maxSize / this.gridSize) * this.gridSize;
+                    this.canvas.height = this.canvas.width;
+                };
+                
+                updateCanvasSize();
+                window.addEventListener('resize', updateCanvasSize);
+            }
+            
+            setupInput() {
+                // Keyboard input
+                document.addEventListener('keydown', (e) => {
+                    this.keys[e.code] = true;
+                    
+                    // Prevent arrow keys from scrolling the page
+                    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+                        e.preventDefault();
+                    }
+                    
+                    // Handle menu/game state controls
+                    if (e.code === 'Escape') {
+                        this.togglePause();
+                    }
+                });
+                
+                document.addEventListener('keyup', (e) => {
+                    this.keys[e.code] = false;
+                });
+                
+                // Game buttons
+                document.getElementById('startButton').addEventListener('click', () => this.startGame());
+                document.getElementById('restartButton').addEventListener('click', () => this.startGame());
+                document.getElementById('menuButton').addEventListener('click', () => this.showMenu());
+                
+                // Touch controls for mobile
+                const controlBtns = document.querySelectorAll('.control-btn');
+                controlBtns.forEach(btn => {
+                    btn.addEventListener('touchstart', (e) => {
+                        e.preventDefault();
+                        const direction = btn.textContent;
+                        this.handleTouchDirection(direction);
+                    });
+                    
+                    btn.addEventListener('mousedown', (e) => {
+                        e.preventDefault();
+                        const direction = btn.textContent;
+                        this.handleTouchDirection(direction);
+                    });
+                });
+            }
+            
+            handleTouchDirection(direction) {
+                switch(direction) {
+                    case '⬆️': this.nextDirection = 'up'; break;
+                    case '⬇️': this.nextDirection = 'down'; break;
+                    case '⬅️': this.nextDirection = 'left'; break;
+                    case '➡️': this.nextDirection = 'right'; break;
+                }
+            }
+            
+            setupTouchControls() {
+                let touchStartX = 0;
+                let touchStartY = 0;
+                
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                });
+                
+                this.canvas.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                });
+                
+                this.canvas.addEventListener('touchend', (e) => {
+                    e.preventDefault();
+                    const touchEndX = e.changedTouches[0].clientX;
+                    const touchEndY = e.changedTouches[0].clientY;
+                    
+                    const dx = touchEndX - touchStartX;
+                    const dy = touchEndY - touchStartY;
+                    
+                    // Determine swipe direction
+                    if (Math.abs(dx) > Math.abs(dy)) {
+                        // Horizontal swipe
+                        if (dx > 0) this.nextDirection = 'right';
+                        else this.nextDirection = 'left';
+                    } else {
+                        // Vertical swipe
+                        if (dy > 0) this.nextDirection = 'down';
+                        else this.nextDirection = 'up';
+                    }
+                });
+            }
+            
+            initializeAudio() {
+                // Simple Web Audio API sounds
+                this.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                this.sounds = {
+                    eat: this.createSound(200, 0.2, 'sawtooth'),
+                    crash: this.createSound(100, 0.3, 'square'),
+                    move: this.createSound(50, 0.1, 'sine'),
+                    levelUp: this.createSound(300, 0.25, 'sine')
+                };
+            }
+            
+            createSound(frequency, duration, type) {
+                return () => {
+                    if (this.audioContext.state === 'suspended') {
+                        this.audioContext.resume();
+                    }
+                    
+                    const oscillator = this.audioContext.createOscillator();
+                    const gainNode = this.audioContext.createGain();
+                    
+                    oscillator.type = type;
+                    oscillator.frequency.value = frequency;
+                    gainNode.gain.value = 0.2;
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(this.audioContext.destination);
+                    
+                    oscillator.start();
+                    oscillator.stop(this.audioContext.currentTime + duration);
+                };
+            }
+            
+            startGame() {
+                this.snake = [
+                    { x: 5, y: 10 },
+                    { x: 4, y: 10 },
+                    { x: 3, y: 10 }
+                ];
+                
+                this.direction = 'right';
+                this.nextDirection = 'right';
+                this.score = 0;
+                this.level = 1;
+                this.gameSpeed = 10;
+                this.updateInterval = 1000 / this.gameSpeed;
+                
+                this.spawnFood();
+                this.gameState = 'playing';
+                
+                document.getElementById('menuScreen').classList.add('hidden');
+                document.getElementById('gameOverScreen').classList.add('hidden');
+                
+                this.updateUI();
+            }
+            
+            showMenu() {
+                this.gameState = 'menu';
+                document.getElementById('menuScreen').classList.remove('hidden');
+                document.getElementById('gameOverScreen').classList.add('hidden');
+                this.updateUI();
+            }
+            
+            togglePause() {
+                if (this.gameState === 'playing') {
+                    this.gameState = 'paused';
+                } else if (this.gameState === 'paused') {
+                    this.gameState = 'playing';
+                }
+            }
+            
+            gameOver() {
+                this.gameState = 'gameover';
+                this.sounds.crash();
+                
+                if (this.score > this.highScore) {
+                    this.highScore = this.score;
+                    localStorage.setItem('snakeHighScore', this.highScore.toString());
+                }
+                
+                document.getElementById('gameOverScreen').classList.remove('hidden');
+                document.getElementById('finalScore').textContent = this.score;
+                document.getElementById('finalHighScore').textContent = this.highScore;
+            }
+            
+            spawnFood() {
+                const maxX = Math.floor(this.canvas.width / this.gridSize) - 1;
+                const maxY = Math.floor(this.canvas.height / this.gridSize) - 1;
+                
+                let foodPosition;
+                let validPosition = false;
+                
+                while (!validPosition) {
+                    foodPosition = {
+                        x: Math.floor(Math.random() * maxX),
+                        y: Math.floor(Math.random() * maxY)
+                    };
+                    
+                    // Check if food doesn't spawn on snake
+                    validPosition = !this.snake.some(segment => 
+                        segment.x === foodPosition.x && segment.y === foodPosition.y
+                    );
+                }
+                
+                this.food = foodPosition;
+            }
+            
+            update(currentTime) {
+                if (this.gameState !== 'playing') return;
+                
+                const deltaTime = currentTime - this.lastUpdateTime;
+                
+                if (deltaTime > this.updateInterval) {
+                    this.lastUpdateTime = currentTime;
+                    
+                    // Process input
+                    this.processInput();
+                    
+                    // Move snake
+                    this.moveSnake();
+                    
+                    // Check collisions
+                    if (this.checkCollisions()) {
+                        this.gameOver();
+                        return;
+                    }
+                    
+                    // Check if snake ate food
+                    if (this.snake[0].x === this.food.x && this.snake[0].y === this.food.y) {
+                        this.sounds.eat();
+                        this.score += 10 * this.level;
+                        this.spawnFood();
+                        
+                        // Add new segment (snake grows)
+                        this.snake.push({ ...this.snake[this.snake.length - 1] });
+                        
+                        // Level up every 100 points
+                        if (this.score % 100 === 0) {
+                            this.level++;
+                            this.gameSpeed += 2;
+                            this.updateInterval = 1000 / this.gameSpeed;
+                            this.sounds.levelUp();
+                        }
+                        
+                        this.updateUI();
+                    }
+                }
+            }
+            
+            processInput() {
+                if (this.keys['ArrowUp'] && this.direction !== 'down') {
+                    this.nextDirection = 'up';
+                } else if (this.keys['ArrowDown'] && this.direction !== 'up') {
+                    this.nextDirection = 'down';
+                } else if (this.keys['ArrowLeft'] && this.direction !== 'right') {
+                    this.nextDirection = 'left';
+                } else if (this.keys['ArrowRight'] && this.direction !== 'left') {
+                    this.nextDirection = 'right';
+                }
+            }
+            
+            moveSnake() {
+                // Update direction
+                this.direction = this.nextDirection;
+                this.sounds.move();
+                
+                // Create new head based on direction
+                const head = { ...this.snake[0] };
+                
+                switch (this.direction) {
+                    case 'up': head.y--; break;
+                    case 'down': head.y++; break;
+                    case 'left': head.x--; break;
+                    case 'right': head.x++; break;
+                }
+                
+                // Add new head
+                this.snake.unshift(head);
+                
+                // Remove tail (unless we just ate food, which is handled separately)
+                this.snake.pop();
+            }
+            
+            checkCollisions() {
+                const head = this.snake[0];
+                const maxX = Math.floor(this.canvas.width / this.gridSize) - 1;
+                const maxY = Math.floor(this.canvas.height / this.gridSize) - 1;
+                
+                // Wall collision
+                if (head.x < 0 || head.x > maxX || head.y < 0 || head.y > maxY) {
+                    return true;
+                }
+                
+                // Self collision
+                for (let i = 1; i < this.snake.length; i++) {
+                    if (head.x === this.snake[i].x && head.y === this.snake[i].y) {
+                        return true;
+                    }
+                }
+                
+                return false;
+            }
+            
+            render() {
+                // Clear canvas
+                this.ctx.fillStyle = '#1e3c72';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                // Draw grid (optional)
+                this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                this.ctx.lineWidth = 1;
+                
+                for (let x = 0; x <= this.canvas.width; x += this.gridSize) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(x, 0);
+                    this.ctx.lineTo(x, this.canvas.height);
+                    this.ctx.stroke();
+                }
+                
+                for (let y = 0; y <= this.canvas.height; y += this.gridSize) {
+                    this.ctx.beginPath();
+                    this.ctx.moveTo(0, y);
+                    this.ctx.lineTo(this.canvas.width, y);
+                    this.ctx.stroke();
+                }
+                
+                // Draw food
+                this.ctx.fillStyle = '#FF6B6B';
+                this.ctx.fillRect(
+                    this.food.x * this.gridSize,
+                    this.food.y * this.gridSize,
+                    this.gridSize,
+                    this.gridSize
+                );
+                
+                this.ctx.strokeStyle = '#FF5252';
+                this.ctx.lineWidth = 2;
+                this.ctx.strokeRect(
+                    this.food.x * this.gridSize,
+                    this.food.y * this.gridSize,
+                    this.gridSize,
+                    this.gridSize
+                );
+                
+                // Draw snake
+                this.snake.forEach((segment, index) => {
+                    if (index === 0) {
+                        // Head
+                        this.ctx.fillStyle = '#4CAF50';
+                    } else {
+                        // Body with gradient color
+                        const gradient = (index / this.snake.length) * 0.8 + 0.2;
+                        this.ctx.fillStyle = `rgb(${Math.floor(76 * gradient)}, ${Math.floor(175 * gradient)}, ${Math.floor(80 * gradient)})`;
+                    }
+                    
+                    this.ctx.fillRect(
+                        segment.x * this.gridSize,
+                        segment.y * this.gridSize,
+                        this.gridSize,
+                        this.gridSize
+                    );
+                    
+                    this.ctx.strokeStyle = '#388E3C';
+                    this.ctx.lineWidth = 2;
+                    this.ctx.strokeRect(
+                        segment.x * this.gridSize,
+                        segment.y * this.gridSize,
+                        this.gridSize,
+                        this.gridSize
+                    );
+                    
+                    // Draw eyes on head
+                    if (index === 0) {
+                        this.ctx.fillStyle = '#000';
+                        const eyeSize = this.gridSize / 5;
+                        
+                        // Position eyes based on direction
+                        let leftEyeX, leftEyeY, rightEyeX, rightEyeY;
+                        
+                        switch (this.direction) {
+                            case 'right':
+                                leftEyeX = segment.x * this.gridSize + this.gridSize - eyeSize * 2;
+                                leftEyeY = segment.y * this.gridSize + eyeSize;
+                                rightEyeX = segment.x * this.gridSize + this.gridSize - eyeSize * 2;
+                                rightEyeY = segment.y * this.gridSize + this.gridSize - eyeSize * 2;
+                                break;
+                            case 'left':
+                                leftEyeX = segment.x * this.gridSize + eyeSize;
+                                leftEyeY = segment.y * this.gridSize + eyeSize;
+                                rightEyeX = segment.x * this.gridSize + eyeSize;
+                                rightEyeY = segment.y * this.gridSize + this.gridSize - eyeSize * 2;
+                                break;
+                            case 'up':
+                                leftEyeX = segment.x * this.gridSize + eyeSize;
+                                leftEyeY = segment.y * this.gridSize + eyeSize;
+                                rightEyeX = segment.x * this.gridSize + this.gridSize - eyeSize * 2;
+                                rightEyeY = segment.y * this.gridSize + eyeSize;
+                                break;
+                            case 'down':
+                                leftEyeX = segment.x * this.gridSize + eyeSize;
+                                leftEyeY = segment.y * this.gridSize + this.gridSize - eyeSize * 2;
+                                rightEyeX = segment.x * this.gridSize + this.gridSize - eyeSize * 2;
+                                rightEyeY = segment.y * this.gridSize + this.gridSize - eyeSize * 2;
+                                break;
+                        }
+                        
+                        this.ctx.beginPath();
+                        this.ctx.arc(leftEyeX, leftEyeY, eyeSize, 0, Math.PI * 2);
+                        this.ctx.fill();
+                        
+                        this.ctx.beginPath();
+                        this.ctx.arc(rightEyeX, rightEyeY, eyeSize, 0, Math.PI * 2);
+                        this.ctx.fill();
+                    }
+                });
+                
+                // Draw pause screen if game is paused
+                if (this.gameState === 'paused') {
+                    this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+                    
+                    this.ctx.fillStyle = 'white';
+                    this.ctx.font = '30px Arial';
+                    this.ctx.textAlign = 'center';
+                    this.ctx.fillText('PAUSED', this.canvas.width / 2, this.canvas.height / 2);
+                }
+            }
+            
+            updateUI() {
+                document.getElementById('score').textContent = this.score;
+                document.getElementById('highScore').textContent = this.highScore;
+                document.getElementById('menuHighScore').textContent = this.highScore;
+                document.getElementById('currentLevel').textContent = this.level;
+            }
+            
+            gameLoop() {
+                const loop = (currentTime) => {
+                    this.update(currentTime);
+                    this.render();
+                    requestAnimationFrame(loop);
+                };
+                
+                requestAnimationFrame(loop);
+            }
+        }
+        
+        // Initialize game when page loads
+        window.addEventListener('DOMContentLoaded', () => {
+            const game = new SnakeGame();
+        });
+    </script>
+</body>
+</html>
